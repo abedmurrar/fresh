@@ -9,17 +9,20 @@ HTTP response freshness testing
 This is [abedmurrar/fresh](https://github.com/abedmurrar/fresh), a fork of
 [jshttp/fresh](https://github.com/jshttp/fresh) used by
 [abedmurrar/express](https://github.com/abedmurrar/express). The `2.x`
-branch gives exactly the result fresh 2.0.0 gives, for every input (a
-property test checks it against the npm package), and differs only in
-how it is built:
+branch gives the result fresh 2.0.0 gives, for every input (a property
+test checks it against the npm package), except for one upstream fix that
+is not released yet, and differs otherwise only in how it is built:
 
   * strict TypeScript in `src/`, compiled to CommonJS (never ESM-only)
   * Node.js 22 or newer, and no dependencies
   * tests on `node:test`, with 100% coverage, and a benchmark against 2.0.0
 
-`master` mirrors upstream. Upstream's unreleased "Add HTAB as optional
-whitespace" (jshttp/fresh#77) changes results, so it is not on this
-branch yet.
+The fix is upstream's unreleased "Add HTAB as optional whitespace"
+(jshttp/fresh#77): a tab before or after an `If-None-Match` list member is
+skipped like a space, so `"bar",\t"foo"` matches the ETag `"foo"` (2.0.0
+says stale). A tab inside a member, as in `"a\tb"`, is still part of it.
+
+`master` mirrors upstream.
 
 It is not published to npm: abedmurrar/express vendors it into
 `src/fresh`.
