@@ -1,12 +1,28 @@
 # fresh
 
-[![NPM Version][npm-image]][npm-url]
-[![NPM Downloads][downloads-image]][downloads-url]
-[![Node.js Version][node-version-image]][node-version-url]
-[![Build Status][ci-image]][ci-url]
-[![Test Coverage][coveralls-image]][coveralls-url]
+[![CI][ci-image]][ci-url]
 
 HTTP response freshness testing
+
+## This fork
+
+This is [abedmurrar/fresh](https://github.com/abedmurrar/fresh), a fork of
+[jshttp/fresh](https://github.com/jshttp/fresh) used by
+[abedmurrar/express](https://github.com/abedmurrar/express). The `2.x`
+branch gives exactly the result fresh 2.0.0 gives, for every input (a
+property test checks it against the npm package), and differs only in
+how it is built:
+
+  * strict TypeScript in `src/`, compiled to CommonJS (never ESM-only)
+  * Node.js 22 or newer, and no dependencies
+  * tests on `node:test`, with 100% coverage, and a benchmark against 2.0.0
+
+`master` mirrors upstream. Upstream's unreleased "Add HTAB as optional
+whitespace" (jshttp/fresh#77) changes results, so it is not on this
+branch yet.
+
+It is not published to npm: abedmurrar/express vendors it into
+`src/fresh`.
 
 ## Installation
 
@@ -18,10 +34,12 @@ This is a [Node.js](https://nodejs.org/en/) module available through the
 $ npm install fresh
 ```
 
+(That installs upstream's package. This fork isn't on npm; see "This fork".)
+
 ## API
 
 ```js
-var fresh = require('fresh')
+const fresh = require('fresh')
 ```
 
 ### fresh(reqHeaders, resHeaders)
@@ -55,27 +73,21 @@ links to further reading on this Safari bug.
 
 ### API usage
 
-<!-- eslint-disable no-redeclare -->
-
 ```js
-var reqHeaders = { 'if-none-match': '"foo"' }
-var resHeaders = { etag: '"bar"' }
-fresh(reqHeaders, resHeaders)
+fresh({ 'if-none-match': '"foo"' }, { etag: '"bar"' })
 // => false
 
-var reqHeaders = { 'if-none-match': '"foo"' }
-var resHeaders = { etag: '"foo"' }
-fresh(reqHeaders, resHeaders)
+fresh({ 'if-none-match': '"foo"' }, { etag: '"foo"' })
 // => true
 ```
 
 ### Using with Node.js http server
 
 ```js
-var fresh = require('fresh')
-var http = require('http')
+const fresh = require('fresh')
+const http = require('http')
 
-var server = http.createServer(function (req, res) {
+const server = http.createServer(function (req, res) {
   // perform server logic
   // ... including adding ETag / Last-Modified response headers
 
@@ -101,17 +113,15 @@ function isFresh (req, res) {
 server.listen(3000)
 ```
 
+## Benchmark
+
+`npm run bench` compares this fork with fresh 2.0.0 on the same inputs
+(tinybench). CI runs it on every pull request and writes the table to the
+job summary.
+
 ## License
 
 [MIT](LICENSE)
 
-[ci-image]: https://img.shields.io/github/workflow/status/jshttp/fresh/ci/master?label=ci
-[ci-url]: https://github.com/jshttp/fresh/actions/workflows/ci.yml
-[npm-image]: https://img.shields.io/npm/v/fresh.svg
-[npm-url]: https://npmjs.org/package/fresh
-[node-version-image]: https://img.shields.io/node/v/fresh.svg
-[node-version-url]: https://nodejs.org/en/
-[coveralls-image]: https://img.shields.io/coveralls/jshttp/fresh/master.svg
-[coveralls-url]: https://coveralls.io/r/jshttp/fresh?branch=master
-[downloads-image]: https://img.shields.io/npm/dm/fresh.svg
-[downloads-url]: https://npmjs.org/package/fresh
+[ci-image]: https://github.com/abedmurrar/fresh/actions/workflows/ci.yml/badge.svg?branch=2.x
+[ci-url]: https://github.com/abedmurrar/fresh/actions/workflows/ci.yml
