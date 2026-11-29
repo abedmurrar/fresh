@@ -1,7 +1,8 @@
 2.0.1-fork.0 / unreleased
 ==========================
 
-  * Fork of fresh 2.0.0 at abedmurrar/fresh, with the same results
+  * Fork of fresh 2.0.0 at abedmurrar/fresh, with the same results except for tabs (below)
+  * fix: treat a tab like a space before and after each `If-None-Match` list member (RFC 9110 optional whitespace), from jshttp/fresh#77 by spokodev; `Cache-Control` already did
   * Strict TypeScript in `src/`, compiled to CommonJS, with hand-written `index.d.ts`
   * `import` sees the same names as in 2.0.0 (`default` and `module.exports`, no `__esModule`)
   * Requires Node.js 22 or newer
