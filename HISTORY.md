@@ -3,6 +3,7 @@
 
   * Fork of fresh 2.0.0 at abedmurrar/fresh, with the same results
   * Strict TypeScript in `src/`, compiled to CommonJS, with hand-written `index.d.ts`
+  * `import` sees the same names as in 2.0.0 (`default` and `module.exports`, no `__esModule`)
   * Requires Node.js 22 or newer
   * No `var`: `const`, or `let` where reassigned (Biome's `noVar` rule)
   * Tests on `node:test`, plus a property test against fresh 2.0.0

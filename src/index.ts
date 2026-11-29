@@ -7,14 +7,6 @@
 
 'use strict'
 
-/** Request or response headers, as Node gives them (lower-case names). */
-export interface Headers {
-  [header: string]: string | string[] | number | undefined
-}
-
-/** The type of the `fresh` function this module exports. */
-export type Fresh = (reqHeaders: Headers, resHeaders: Headers) => boolean
-
 /**
  * RegExp to check for no-cache token in Cache-Control.
  * @private
@@ -24,10 +16,14 @@ const CACHE_CONTROL_NO_CACHE_REGEXP = /(?:^|,)\s*?no-cache\s*?(?:,|$)/
 
 /**
  * Module exports.
+ *
+ * `export =` compiles to `module.exports = fresh` alone. A file with an ES
+ * `export` (even of types only) also gets tsc's `__esModule` marker, which
+ * `import` then lists as a name; 2.0.0 has none.
  * @public
  */
 
-module.exports = fresh
+export = fresh
 
 /**
  * Check freshness of the response using request and response headers.
@@ -42,7 +38,7 @@ module.exports = fresh
  * @public
  */
 
-function fresh(reqHeaders: Headers, resHeaders: Headers): boolean {
+function fresh(reqHeaders: fresh.Headers, resHeaders: fresh.Headers): boolean {
   // fields
   const modifiedSince = reqHeaders['if-modified-since']
   const noneMatch = reqHeaders['if-none-match']
@@ -147,4 +143,20 @@ function parseTokenList(str: string): string[] {
   list.push(str.substring(start, end))
 
   return list
+}
+
+/**
+ * The types this module exports, merged with the function (types only, so
+ * nothing is emitted).
+ * @public
+ */
+
+declare namespace fresh {
+  /** Request or response headers, as Node gives them (lower-case names). */
+  export interface Headers {
+    [header: string]: string | string[] | number | undefined
+  }
+
+  /** The type of the `fresh` function this module exports. */
+  export type Fresh = (reqHeaders: Headers, resHeaders: Headers) => boolean
 }
