@@ -1,0 +1,155 @@
+'use strict'
+
+// The fork must give exactly what fresh 2.0.0 gives, for every input: the
+// same boolean, or the same error. `reference` is the npm package itself,
+// installed as fresh-2.0.0.
+
+const { describe, it } = require('node:test')
+const assert = require('node:assert')
+const fc = require('fast-check')
+const fresh = require('..')
+const reference = require('fresh-2.0.0')
+
+const RUNS = Number(process.env.PROPERTY_RUNS) || 2000
+
+function check(property) {
+  fc.assert(property, { numRuns: RUNS, seed: Number(process.env.PROPERTY_SEED) || undefined })
+}
+
+// what fresh() returns, or the error it throws
+function outcome(fn, reqHeaders, resHeaders) {
+  try {
+    return fn(reqHeaders, resHeaders)
+  } catch (err) {
+    return 'throws ' + err.constructor.name + ': ' + err.message
+  }
+}
+
+function same(reqHeaders, resHeaders) {
+  assert.strictEqual(outcome(fresh, reqHeaders, resHeaders), outcome(reference, reqHeaders, resHeaders))
+}
+
+const tag = fc.oneof(
+  fc.constantFrom('"a"', '"b"', 'W/"a"', 'W/"b"', '""', 'W/""', '*', 'a', 'W/a'),
+  fc.string({ maxLength: 12 }).map((s) => '"' + s + '"'),
+  fc.string({ maxLength: 12 }).map((s) => 'W/"' + s + '"')
+)
+// lists with every separator 2.0.0 sees: commas, spaces, tabs, empty entries
+const separator = fc.constantFrom(',', ', ', ' ,', ' , ', ',,', ' ', '\t,', ',\t', '')
+const tagList = fc
+  .tuple(fc.array(tag, { minLength: 1, maxLength: 4 }), fc.array(separator, { minLength: 4, maxLength: 4 }))
+  .map(([tags, seps]) => tags.reduce((acc, t, i) => (i === 0 ? t : acc + seps[i - 1] + t), ''))
+const padded = (arb) =>
+  fc.tuple(fc.constantFrom('', ' ', '  ', '\t'), arb, fc.constantFrom('', ' ', '\t')).map(([a, s, b]) => a + s + b)
+
+const date = fc.date({
+  min: new Date('1960-01-01T00:00:00Z'),
+  max: new Date('2100-01-01T00:00:00Z'),
+  noInvalidDate: true
+})
+const httpDate = fc.oneof(
+  { weight: 6, arbitrary: date.map((d) => d.toUTCString()) },
+  { weight: 1, arbitrary: date.map((d) => d.toISOString()) },
+  { weight: 1, arbitrary: fc.constantFrom('not a date', '0', '', 'Thu, 01 Jan 1970 00:00:00 GMT', 'Invalid Date') }
+)
+const cacheControl = fc.oneof(
+  fc.constantFrom(
+    'no-cache',
+    ' no-cache ',
+    'max-age=0, no-cache',
+    'no-cache, private',
+    'no-cache=foo',
+    'x-no-cache',
+    'no-cachex',
+    'NO-CACHE',
+    'max-age=0',
+    '\tno-cache',
+    'private,no-cache,public'
+  ),
+  fc.string({ maxLength: 20 })
+)
+// a header value: usually a string, sometimes what Node or an app could put there
+const odd = fc.oneof(
+  fc.constant(undefined),
+  fc.constant(''),
+  fc.constant(0),
+  fc.nat(),
+  fc.array(fc.string(), { maxLength: 2 })
+)
+function value(arb) {
+  return fc.oneof({ weight: 8, arbitrary: arb }, { weight: 1, arbitrary: odd })
+}
+
+const reqHeaders = fc.record(
+  {
+    'if-none-match': value(fc.oneof(padded(tagList), fc.constant('*'))),
+    'if-modified-since': value(httpDate),
+    'cache-control': value(cacheControl)
+  },
+  { requiredKeys: [] }
+)
+const resHeaders = fc.record(
+  {
+    etag: value(tag),
+    'last-modified': value(httpDate)
+  },
+  { requiredKeys: [] }
+)
+
+describe('property: the same result as fresh 2.0.0', function () {
+  it('random request and response headers', function () {
+    check(fc.property(reqHeaders, resHeaders, same))
+  })
+
+  it('an If-None-Match list that contains the ETag, weak or strong, in any position', function () {
+    check(
+      fc.property(
+        fc.array(tag, { maxLength: 3 }),
+        tag,
+        fc.nat(3),
+        separator,
+        fc.boolean(),
+        (others, etag, at, sep, weak) => {
+          const list = others.slice()
+          list.splice(Math.min(at, list.length), 0, weak ? 'W/' + etag : etag)
+          same({ 'if-none-match': list.join(sep || ',') }, { etag: etag })
+        }
+      )
+    )
+  })
+
+  it('dates on both sides of Last-Modified', function () {
+    check(
+      fc.property(date, fc.integer({ min: -5000, max: 5000 }), (d, deltaMs) => {
+        same(
+          { 'if-modified-since': new Date(d.getTime() + deltaMs).toUTCString() },
+          { 'last-modified': d.toUTCString() }
+        )
+      })
+    )
+  })
+
+  it('fixed cases', function () {
+    const cases = [
+      [{}, {}],
+      [{ 'if-none-match': '*' }, {}],
+      [{ 'if-none-match': ['*'] }, { etag: '"a"' }],
+      [{ 'if-none-match': ['"a"'] }, { etag: '"a"' }],
+      [{ 'if-none-match': '"a"' }, { etag: ['"a"'] }],
+      [{ 'if-none-match': '"a"', 'cache-control': ['no-cache'] }, { etag: '"a"' }],
+      [
+        { 'if-modified-since': ['Thu, 01 Jan 1970 00:00:00 GMT'] },
+        { 'last-modified': 'Thu, 01 Jan 1970 00:00:00 GMT' }
+      ],
+      [{ 'if-modified-since': 1 }, { 'last-modified': 0 }],
+      [{ 'if-none-match': ',' }, { etag: '' }],
+      [{ 'if-none-match': ' , ' }, { etag: 'W/' }],
+      [{ 'if-none-match': '"a",' }, { etag: '"a"' }],
+      [{ 'if-none-match': '\t"a"' }, { etag: '"a"' }],
+      [{ 'if-none-match': '"a"\t' }, { etag: '"a"' }]
+    ]
+    for (const [req, res] of cases) {
+      same(req, res)
+    }
+  })
+})
